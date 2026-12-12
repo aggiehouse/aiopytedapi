@@ -770,6 +770,8 @@ def _powerwall2_blocks(device_controller: Any, vin: Any) -> List[Dict[str, Any]]
             "POD_DischargeComplete": None,
             "POD_PermanentlyFaulted": None,
             "POD_PersistentlyFaulted": None,
+            "POD_MinCellTemp": pod_msa.get("POD_MinCellTemp"),
+            "POD_MaxCellTemp": pod_msa.get("POD_MaxCellTemp"),
             "POD_available_charge_power": pod_msa.get("POD_available_charge_power"),
             "POD_available_dischg_power": pod_msa.get("POD_available_dischg_power"),
             "POD_enable_line": None,
