@@ -95,7 +95,9 @@ PW2_MSA_SIGNAL_NAMES: Tuple[str, ...] = (
 )
 #: Powerwall 2 instantaneous available charge / discharge power, on TEPOD.
 PW2_POD_POWER_SIGNAL_NAMES: Tuple[str, ...] = ("POD_available_charge_power", "POD_available_dischg_power")
-#: Component types added to the full device controller's MSA filter.
+#: Powerwall 2 minimum and maximum cell temperatures, on TEPOD.
+PW2_POD_TEMP_SIGNAL_NAMES: Tuple[str, ...] = ("POD_MinCellTemp", "POD_MaxCellTemp")
+#: Component types added to the full device controller\x27s MSA filter.
 PW2_MSA_COMPONENT_TYPES: Tuple[str, ...] = ("TEPOD",)
 
 #: Signals requested beyond each capture, per variables key (appended).
@@ -112,7 +114,8 @@ EXTRA_SIGNAL_NAMES: Dict[QueryRole, Dict[str, Tuple[str, ...]]] = {
         "baggrSignalNames": PW3_APP_SIGNAL_NAMES["baggrSignalNames"],
     },
     QueryRole.DEVICE_CONTROLLER_FULL: {
-        "msaSignals": GATEWAY_MSA_SIGNAL_NAMES + PW2_MSA_SIGNAL_NAMES + PW2_POD_POWER_SIGNAL_NAMES,
+        "msaSignals": GATEWAY_MSA_SIGNAL_NAMES + PW2_MSA_SIGNAL_NAMES + PW2_POD_POWER_SIGNAL_NAMES
+        + PW2_POD_TEMP_SIGNAL_NAMES,
     },
 }
 #: Component types requested beyond each capture (appended to ``types``).
