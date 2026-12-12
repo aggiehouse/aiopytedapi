@@ -129,6 +129,8 @@ def test_extra_signals_are_appended() -> None:
     captured = json.loads(CAPTURES[QueryRole.DEVICE_CONTROLLER_FULL].variables)
     assert full["msaSignals"][: len(captured["msaSignals"])] == captured["msaSignals"]
     assert "SYNC_Uptime" in full["msaSignals"]
+    assert "POD_MinCellTemp" in full["msaSignals"]
+    assert "POD_MaxCellTemp" in full["msaSignals"]
     assert full["msaComp"]["types"][-1] == "TEPOD"
     assert get_query("device_controller_basic") is QUERIES[QueryRole.DEVICE_CONTROLLER_BASIC]
     assert str(QueryRole.COMPONENTS) == "components"
