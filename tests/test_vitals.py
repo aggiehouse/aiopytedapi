@@ -838,3 +838,21 @@ def test_first_delivered_sync_value_wins_and_odd_names_are_ignored() -> None:
     assert block["SYNC_SiteSwitchEnabled"] is False
     config = {"battery_blocks": [{"vin": None, "type": "Powerwall3"}]}
     assert build_pw3_vitals(config, pw3_site_components()) == {}
+
+
+def test_pw2_cell_temperatures_follow_module_pairing() -> None:
+    controller = pw2_device_controller()
+    msa = controller["components"]["msa"]
+    pod = next(c for c in msa if c.get("serialNumber") == "MODULE_SERIAL_2"
+               and any(s.get("name") == "POD_available_charge_power" for s in c.get("signals", [])))
+    pod["signals"].extend([sig("POD_MinCellTemp", 0), sig("POD_MaxCellTemp", 24.5)])
+    vitals = vitals_of(controller)
+    pod1 = vitals[f"TEPOD--{PW2_PART[1]}--PACKAGE_SERIAL_1"]
+    pod2 = vitals[f"TEPOD--{PW2_PART[2]}--PACKAGE_SERIAL_2"]
+    assert pod1["POD_MinCellTemp"] is None
+    assert pod1["POD_MaxCellTemp"] is None
+    assert pod2["POD_MinCellTemp"] == 0
+    assert pod2["POD_MaxCellTemp"] == 24.5
+    i = next(i for i, c in enumerate(msa) if c.get("serialNumber") == "MODULE_SERIAL_2")
+    msa[i], msa[i - 1] = msa[i - 1], msa[i]
+    assert vitals_of(controller)[f"TEPOD--{PW2_PART[2]}--PACKAGE_SERIAL_2"]["POD_MaxCellTemp"] is None
