@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3 (2026-12-14)
 
 - **`SiteHistory.energy_totals()`** (#12): the totals of an `energy` history in kWh, summed over the series: grid imported/exported, battery charged/discharged, solar produced, home consumed, the seven flows between solar, battery, grid and home, and the grid services and generator energy. `ENERGY_TOTAL_FIELDS` lists the names and the fields of Tesla's entries each one sums. Read from Tesla for a day and for the lifetime of one site.
 - **`SiteHistory.day`** (#12): the date the first entry is for, in its timestamp's own offset (the site's local day for `period="day"`); None when there is none.
