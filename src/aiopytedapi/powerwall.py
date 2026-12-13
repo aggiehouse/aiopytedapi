@@ -257,6 +257,30 @@ class Powerwall:
         self._recording = None
 
     @classmethod
+    def from_transport(
+        cls,
+        transport: Transport,
+        *,
+        din: Optional[str] = None,
+        cache_seconds: float = 5.0,
+        tedapi_mode: str = MODE_V1R,
+    ) -> Powerwall:
+        """A Powerwall over a transport you built: a
+        :class:`~aiopytedapi.cloud.CloudRelayTransport`, say, which has no
+        gateway address and no session of its own. ``din`` is the gateway's
+        (the client asks the gateway otherwise); ``tedapi_mode`` names the
+        connection (``"v1r"`` for a signed one). No customer login and no
+        follower connection: the classic API is off, as with
+        ``customer_login=False``. Whether writes get through is the
+        transport's business (the cloud relay refuses them by default)."""
+        pw = cls.__new__(cls)
+        host = getattr(transport, "host", None)
+        pw._setup(host if isinstance(host, str) and host else WIFI_HOST, cache_seconds, False)
+        pw.tedapi_mode = tedapi_mode
+        pw.client = TedapiClient(transport, din=din or None)
+        return pw
+
+    @classmethod
     def replay(cls, recording: Recording, *, cache_seconds: float = 5.0) -> Powerwall:
         """A Powerwall that answers from ``recording`` (see
         :mod:`aiopytedapi.recording`): no session, no network. It has the
@@ -265,10 +289,12 @@ class Powerwall:
         classic API exchanges. Writes replay their recorded answers and change
         nothing."""
         channels = {exchange.channel for exchange in recording.exchanges}
-        pw = cls.__new__(cls)
-        pw._setup(WIFI_HOST, cache_seconds, CHANNEL_NATIVE in channels or CHANNEL_NATIVE_WIFI in channels)
-        pw.tedapi_mode = recording.mode or MODE_FULL
-        pw.client = TedapiClient(ReplayTransport(recording, CHANNEL_MAIN))
+        pw = cls.from_transport(
+            ReplayTransport(recording, CHANNEL_MAIN),
+            cache_seconds=cache_seconds,
+            tedapi_mode=recording.mode or MODE_FULL,
+        )
+        pw.customer_login = CHANNEL_NATIVE in channels or CHANNEL_NATIVE_WIFI in channels
         if CHANNEL_FOLLOWER in channels:
             pw._follower_transport = ReplayTransport(recording, CHANNEL_FOLLOWER)
         if CHANNEL_NATIVE in channels:

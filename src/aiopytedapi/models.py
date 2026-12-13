@@ -312,7 +312,15 @@ class SiteLimits:
 
     @classmethod
     def from_config(cls, config: Dict[str, Any]) -> SiteLimits:
-        site_info = config.get("site_info") if isinstance(config, dict) else None
+        """The limits in the gateway's config.json (its ``site_info``)."""
+        return cls.from_site_info(config.get("site_info") if isinstance(config, dict) else None)
+
+    @classmethod
+    def from_site_info(cls, site_info: Any) -> SiteLimits:
+        """The limits in a ``site_info`` document: the gateway's own, or the
+        cloud's (the Owner and Fleet API ``site_info`` carry the same
+        ``max_site_meter_power_ac`` / ``min_site_meter_power_ac`` keys).
+        Anything but a mapping reads as no limits."""
         if not isinstance(site_info, dict):
             site_info = {}
         return cls(
