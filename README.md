@@ -304,6 +304,8 @@ month = await site.get_history("backup", "month")  # outages and backup events
 sessions = await site.get_charge_sessions(start, end)  # Wall Connector charge sessions
 ```
 
+`history.energy_totals()` sums an `energy` history into kWh totals (grid, battery, solar and home energy, and the flows between them), `history.day` is the local day its first entry is for, and `max_age=` on both reads asks for an answer no older than that many seconds instead of the 5-minute cache.
+
 What Tesla answered there: `energy`, `power`, `soe` and `self_consumption` give a `time_series` list; `backup` gives an `events` list (a `timestamp` and a `duration` each), which is its `series`; `time_of_use_energy` gives an empty answer (an empty `series`); `time_of_use_self_consumption` gives HTTP 404 (`CloudError`); and the charge sessions of a site without a Wall Connector are an empty `series`, so the shape of a session has not been seen.
 
 Unless Tesla verifies the key at once (`register_key` returns 3), approve it within about 10 minutes: switch a Powerwall 3's On/Off switch off and back on. `wait_for_key_state()` asks Tesla until the key is verified, times out or is removed. `aiopytedapi.cloud.token_file` reads and writes pypowerwall's `.pypowerwall.auth` and `.pypowerwall.site` files. Its functions have `*_async` twins (`load_token_async()`, `save_token_async()`, `remove_token_async()`, `read_site_file_async()`, `write_site_file_async()`) that do the file work in a worker thread. `on_token_update` may be a plain or an async function; it runs on the event loop, so save the token from an async one that awaits `save_token_async()`.
