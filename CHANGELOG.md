@@ -4,6 +4,7 @@
 
 - **`Powerwall.from_transport(transport, *, din=, cache_seconds=, tedapi_mode=)`** (#11): the facade over a transport you built, such as `CloudRelayTransport`, with no customer login (the classic API is off). `Powerwall.replay()` is built on it. Before, a caller had to copy `replay()`'s private steps.
 - **`SiteLimits.from_site_info(site_info)`** (#11): the limits straight from a `site_info` document, the gateway's or the cloud's; `from_config()` uses it.
+- **Powerwall 2 cell temperatures** (#9, aggiehouse): the full device controller query also asks for `POD_MinCellTemp` and `POD_MaxCellTemp`, and each Powerwall 2's `TEPOD` vitals block carries them when the gateway reports them. Reported by a site with Powerwall 2s on another code path; not tried with this library on a Powerwall 2. On a Powerwall 3 (firmware 26.42.2) the query answers as before.
 
 ## 0.4.1 (2026-12-14)
 
