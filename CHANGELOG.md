@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **`Powerwall.from_transport(transport, *, din=, cache_seconds=, tedapi_mode=)`** (#11): the facade over a transport you built, such as `CloudRelayTransport`, with no customer login (the classic API is off). `Powerwall.replay()` is built on it. Before, a caller had to copy `replay()`'s private steps.
+- **`SiteLimits.from_site_info(site_info)`** (#11): the limits straight from a `site_info` document, the gateway's or the cloud's; `from_config()` uses it.
+
 ## 0.4.1 (2026-12-14)
 
 - **Cloud relay** (`aiopytedapi.cloud`): `CloudRelayTransport(api, site_id, key)` sends the signed connection's requests through Tesla's cloud (`POST api/1/energy_sites/{id}/device_command`, which Tesla does not document) instead of to the gateway's address, so `TedapiClient(CloudRelayTransport(...))` reads a gateway that is not on your network. It needs a key the gateway has verified and an `OwnerApi` or `FleetApi` token; without `din=`, the DIN comes from the account's product list. Read-only unless `allow_commands=True` (a command raises `SignedConnectionRequired` and nothing is sent); a request is never sent twice; follower Powerwalls can't be addressed. Tesla answering HTTP 408 (the gateway did not answer it) is a `GatewayConnectionError`, 429/503 a `GatewayBusyError`. Signatures last `RELAY_SIGNATURE_LIFETIME` (30 s). Tried against Tesla on a Powerwall 3 (firmware 26.42.2) through the Fleet API and the Owner API: reads (config.json, status, components, system info, backup events, device programs, network status, authorized clients, battery inventory, site limits) through both; and, through the Fleet API with `allow_commands=True`, a config.json write (the backup reserve, changed and put back) and a cancel max backup command, which the gateway answered itself (nothing to cancel). Dispatch, max backup and off-grid commands were not tried through it. On the Fleet API each request may be charged to your developer application.

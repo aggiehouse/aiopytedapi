@@ -1129,3 +1129,23 @@ async def test_device_programs(pw2: Powerwall) -> None:
     assert answer["active"] == []
     assert answer["inactive"][0]["device_id"] == "d1"
     assert answer["inactive"][0]["priority"] == "invalid"
+
+
+async def test_from_transport() -> None:
+    """The facade over a transport the caller built (0.4.2, #11): no
+    customer login, no follower connection, the given DIN."""
+    from .conftest import DIN, FakeTransport
+
+    transport = FakeTransport()
+    pw = Powerwall.from_transport(transport, din=DIN)
+    assert pw.tedapi_mode == MODE_V1R and not pw.customer_login and pw.client.transport is transport
+    assert pw.host == pwmod.WIFI_HOST and pw.cache_seconds == 5.0 and pw.client.din == DIN
+    assert pw._native is None and pw._native_wifi is None and pw._follower_transport is None
+    assert await pw.get_native_meters_aggregates() is None  # no classic API
+
+    class Relayed(FakeTransport):
+        host = "cloud"
+
+    pw = Powerwall.from_transport(Relayed(), tedapi_mode=MODE_FULL, cache_seconds=1)
+    assert pw.host == "cloud" and pw.tedapi_mode == MODE_FULL and pw.cache_seconds == 1
+    assert pw.client.din is None  # asked of the gateway when needed

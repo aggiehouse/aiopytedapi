@@ -293,3 +293,12 @@ def test_settings_capture_rejects_an_unknown_path_and_cannot_be_changed() -> Non
         capture.values[cu.MODE_PATH] = "x"  # type: ignore[index]
     with pytest.raises(dataclasses.FrozenInstanceError):
         capture.values = {}  # type: ignore[misc]
+
+
+def test_site_limits_from_site_info() -> None:
+    """The cloud's site_info carries the same keys as config.json's (#11)."""
+    assert SiteLimits.from_site_info({"max_site_meter_power_ac": 10, "min_site_meter_power_ac": -5}) == SiteLimits(
+        10, 5
+    )
+    assert SiteLimits.from_site_info(None) == SiteLimits()
+    assert SiteLimits.from_site_info("not a mapping") == SiteLimits()
