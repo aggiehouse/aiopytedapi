@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **`SiteHistory.energy_totals()`** (#12): the totals of an `energy` history in kWh, summed over the series: grid imported/exported, battery charged/discharged, solar produced, home consumed, the seven flows between solar, battery, grid and home, and the grid services and generator energy. `ENERGY_TOTAL_FIELDS` lists the names and the fields of Tesla's entries each one sums. Read from Tesla for a day and for the lifetime of one site.
+- **`SiteHistory.day`** (#12): the date the first entry is for, in its timestamp's own offset (the site's local day for `period="day"`); None when there is none.
+- **`max_age=`** on `EnergySiteClient.get_history()` and `get_charge_sessions()` (#12): an answer no older than that many seconds, instead of the fixed 300 s cache (`max_age=0` always reads; `force` is unchanged).
+
 ## 0.4.2 (2026-12-14)
 
 - **`Powerwall.from_transport(transport, *, din=, cache_seconds=, tedapi_mode=)`** (#11): the facade over a transport you built, such as `CloudRelayTransport`, with no customer login (the classic API is off). `Powerwall.replay()` is built on it. Before, a caller had to copy `replay()`'s private steps.

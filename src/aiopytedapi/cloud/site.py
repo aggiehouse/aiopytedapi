@@ -38,7 +38,7 @@ import logging
 import math
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, Mapping, Optional, Tuple, Union
 
 from .._sync import LazyLock
@@ -112,6 +112,41 @@ def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+#: What :meth:`SiteHistory.energy_totals` returns: each total and the
+#: fields of an ``energy`` history entry (Wh) that are summed for it.
+ENERGY_TOTAL_FIELDS: Dict[str, Tuple[str, ...]] = {
+    "grid_energy_imported": ("grid_energy_imported",),
+    "grid_energy_exported": (
+        "grid_energy_exported_from_solar",
+        "grid_energy_exported_from_battery",
+        "grid_energy_exported_from_generator",
+    ),
+    "battery_energy_charged": (
+        "battery_energy_imported_from_grid",
+        "battery_energy_imported_from_solar",
+        "battery_energy_imported_from_generator",
+    ),
+    "battery_energy_discharged": ("battery_energy_exported",),
+    "solar_energy_produced": ("solar_energy_exported",),
+    "home_energy_consumed": (
+        "consumer_energy_imported_from_grid",
+        "consumer_energy_imported_from_solar",
+        "consumer_energy_imported_from_battery",
+        "consumer_energy_imported_from_generator",
+    ),
+    "solar_to_home": ("consumer_energy_imported_from_solar",),
+    "solar_to_battery": ("battery_energy_imported_from_solar",),
+    "solar_to_grid": ("grid_energy_exported_from_solar",),
+    "battery_to_home": ("consumer_energy_imported_from_battery",),
+    "battery_to_grid": ("grid_energy_exported_from_battery",),
+    "grid_to_home": ("consumer_energy_imported_from_grid",),
+    "grid_to_battery": ("battery_energy_imported_from_grid",),
+    "grid_services_energy_imported": ("grid_services_energy_imported",),
+    "grid_services_energy_exported": ("grid_services_energy_exported",),
+    "generator_energy_exported": ("generator_energy_exported",),
+}
+
+
 @dataclass(frozen=True)
 class SiteHistory:
     """An answer of Tesla's history requests: calendar history (``kind`` and
@@ -135,6 +170,33 @@ class SiteHistory:
             if isinstance(value, (int, float)) and _number(value):
                 total += value
         return total
+
+    def energy_totals(self) -> Dict[str, float]:
+        """The totals of an ``energy`` history in kWh, summed over the series
+        (Tesla answers Wh): what
+        was imported, exported, charged, discharged, produced and consumed,
+        the flows between solar, battery, grid and home, and the grid
+        services and generator energy. The names and the fields each one
+        sums are :data:`ENERGY_TOTAL_FIELDS`. A field Tesla left out counts
+        as 0. Raises ValueError for a history of another kind."""
+        if self.kind != "energy":
+            raise ValueError("energy totals need a history of kind 'energy'")
+        return {name: sum(self.total(field) for field in fields) / 1000 for name, fields in ENERGY_TOTAL_FIELDS.items()}
+
+    @property
+    def day(self) -> Optional[date]:
+        """The date the first entry is for, from its ``timestamp`` and in
+        that timestamp's own offset (Tesla gives the site's): the local day
+        a ``period="day"`` history covers. None for an empty series or an
+        entry without a readable timestamp."""
+        first = self.series[0] if self.series else None
+        stamp = first.get("timestamp") if isinstance(first, Mapping) else None
+        if not isinstance(stamp, str):
+            return None
+        try:
+            return datetime.fromisoformat(stamp.replace("Z", "+00:00")).date()
+        except ValueError:
+            return None
 
     def to_dict(self) -> Dict[str, Any]:
         """The history as plain data (copies of the series entries and raw)."""
@@ -444,10 +506,15 @@ class EnergySiteClient:
         return zone
 
     async def _history(
-        self, endpoint: str, params: Dict[str, str], list_key: str, force: bool
+        self, endpoint: str, params: Dict[str, str], list_key: str, force: bool, max_age: Optional[float]
     ) -> tuple[Mapping[str, Any], tuple[Mapping[str, Any], ...]]:
         """One history request, cached per distinct request: Tesla's unwrapped
-        answer and the list under ``list_key``."""
+        answer and the list under ``list_key``. A cached answer older than
+        ``max_age`` seconds (HISTORY_CACHE_SECONDS when None) is read again."""
+        if max_age is None:
+            max_age = HISTORY_CACHE_SECONDS
+        elif isinstance(max_age, bool) or not _number(max_age) or max_age < 0:
+            raise ValueError("max_age must be a number of seconds, 0 or more")
         name = _HISTORY + endpoint + "?" + "&".join(f"{k}={v}" for k, v in sorted(params.items()))
 
         async def fetch() -> tuple[Mapping[str, Any], tuple[Mapping[str, Any], ...]]:
@@ -466,7 +533,7 @@ class EnergySiteClient:
             return raw, tuple(series)
 
         result: tuple[Mapping[str, Any], tuple[Mapping[str, Any], ...]] = await self._cached(
-            name, HISTORY_CACHE_SECONDS, force, fetch
+            name, max_age, force, fetch
         )
         self._trim_history()
         return result
@@ -487,6 +554,7 @@ class EnergySiteClient:
         end: Optional[datetime] = None,
         time_zone: Optional[str] = None,
         force: bool = False,
+        max_age: Optional[float] = None,
     ) -> SiteHistory:
         """Energy, backup, power or charge-level history from Tesla's cloud
         (``calendar_history``); the gateway keeps none. ``kind`` is one of
@@ -495,7 +563,8 @@ class EnergySiteClient:
         ``start`` and ``end`` are timezone-aware datetimes (either, both or
         neither; Tesla picks the period around the end, now by default).
         ``time_zone`` is an IANA name, the site's own when None. Reads are
-        cached for :data:`HISTORY_CACHE_SECONDS`.
+        cached for :data:`HISTORY_CACHE_SECONDS`; ``max_age`` (seconds) asks
+        for an answer no older than that instead, and ``force`` always reads.
 
         ``series`` is Tesla's ``time_series`` list, and for the ``backup``
         kind its ``events`` list (each a ``timestamp`` and a ``duration``;
@@ -512,23 +581,29 @@ class EnergySiteClient:
         zone = await self._history_zone(time_zone)
         params = {"kind": kind, "period": period, "time_zone": zone, **dates}
         list_key = "events" if kind == "backup" else "time_series"
-        raw, series = await self._history("calendar_history", params, list_key, force)
+        raw, series = await self._history("calendar_history", params, list_key, force, max_age)
         return SiteHistory(kind, period, zone, series, raw)
 
     async def get_charge_sessions(
-        self, start: datetime, end: datetime, *, time_zone: Optional[str] = None, force: bool = False
+        self,
+        start: datetime,
+        end: datetime,
+        *,
+        time_zone: Optional[str] = None,
+        force: bool = False,
+        max_age: Optional[float] = None,
     ) -> SiteHistory:
         """Wall Connector charge sessions between two timezone-aware
         datetimes (``telemetry_history?kind=charge``); ``series`` is Tesla's
         ``charge_history`` list, empty for a site without sessions.
-        ``time_zone`` is an IANA name, the site's own when None. Raises like
-        :meth:`get_history`."""
+        ``time_zone`` is an IANA name, the site's own when None; ``max_age``
+        and ``force`` as in :meth:`get_history`. Raises like it."""
         dates = _history_range(start, end)
         if len(dates) != 2:
             raise ValueError("start and end are required")
         zone = await self._history_zone(time_zone)
         params = {"kind": "charge", "time_zone": zone, **dates}
-        raw, series = await self._history("telemetry_history", params, "charge_history", force)
+        raw, series = await self._history("telemetry_history", params, "charge_history", force, max_age)
         return SiteHistory("charge", "", zone, series, raw)
 
     async def get_mode(self, force: bool = False) -> str | None:
@@ -678,6 +753,7 @@ class EnergySiteClient:
 __all__ = [
     "COUNTER_MAX",
     "DEFAULT_CACHE_SECONDS",
+    "ENERGY_TOTAL_FIELDS",
     "GRID_EXPORT_RULES",
     "HISTORY_CACHE_ENTRIES",
     "HISTORY_CACHE_SECONDS",

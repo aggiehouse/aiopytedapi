@@ -81,6 +81,7 @@ from .registration import (
 )
 from .relay import RELAY_SIGNATURE_LIFETIME, CloudRelayTransport
 from .site import (
+    ENERGY_TOTAL_FIELDS,
     GRID_EXPORT_RULES,
     HISTORY_KINDS,
     HISTORY_PERIODS,
@@ -106,6 +107,7 @@ from .token_file import (
 __all__ = [
     "AUTH_FILE",
     "CLIENT_ID",
+    "ENERGY_TOTAL_FIELDS",
     "FLEET_API_BASE_URLS",
     "FLEET_AUTH_TOKEN_URL",
     "FLEET_SCOPES",

@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -186,6 +186,62 @@ def test_total() -> None:
     assert history([]).total("v") == 0.0
 
 
+def test_energy_totals() -> None:
+    h = history(
+        [
+            {
+                "grid_energy_imported": 1000,
+                "grid_energy_exported_from_solar": 2000,
+                "grid_energy_exported_from_battery": 300,
+                "grid_energy_exported_from_generator": 0,
+                "battery_energy_imported_from_grid": 400,
+                "battery_energy_imported_from_solar": 5000,
+                "battery_energy_exported": 4500,
+                "solar_energy_exported": 9000,
+                "consumer_energy_imported_from_grid": 600,
+                "consumer_energy_imported_from_solar": 2000,
+                "consumer_energy_imported_from_battery": 4200,
+                "grid_services_energy_exported": 50,
+            },
+            {"grid_energy_imported": 500, "solar_energy_exported": None, "consumer_energy_imported_from_grid": 500},
+        ]
+    )
+    totals = h.energy_totals()
+    assert list(totals) == list(site_module.ENERGY_TOTAL_FIELDS)
+    assert totals == {
+        "grid_energy_imported": 1.5,
+        "grid_energy_exported": 2.3,
+        "battery_energy_charged": 5.4,
+        "battery_energy_discharged": 4.5,
+        "solar_energy_produced": 9.0,
+        "home_energy_consumed": 7.3,
+        "solar_to_home": 2.0,
+        "solar_to_battery": 5.0,
+        "solar_to_grid": 2.0,
+        "battery_to_home": 4.2,
+        "battery_to_grid": 0.3,
+        "grid_to_home": 1.1,
+        "grid_to_battery": 0.4,
+        "grid_services_energy_imported": 0.0,
+        "grid_services_energy_exported": 0.05,
+        "generator_energy_exported": 0.0,
+    }
+    assert set(history([]).energy_totals().values()) == {0.0}
+    with pytest.raises(ValueError, match="kind 'energy'"):
+        SiteHistory("power", "day", ZONE, (), {}).energy_totals()
+
+
+def test_day() -> None:
+    assert history(
+        [{"timestamp": "2026-01-02T00:00:00+10:30"}, {"timestamp": "2026-01-03T00:00:00+10:30"}]
+    ).day == date(2026, 1, 2)
+    # the timestamp's own offset decides the day, not UTC
+    assert history([{"timestamp": "2026-01-02T23:30:00-08:00"}]).day == date(2026, 1, 2)
+    assert history([{"timestamp": "2026-01-02T00:00:00.000Z"}]).day == date(2026, 1, 2)
+    for series in ([], [{}], [{"timestamp": None}], [{"timestamp": 5}], [{"timestamp": "yesterday"}], ["text"]):
+        assert history(series).day is None
+
+
 def test_to_dict() -> None:
     h = history([{"v": 1}])
     data = h.to_dict()
@@ -332,6 +388,36 @@ async def test_concurrent_identical_calls_share_one_request(mock_http: MockTesla
     results = await asyncio.gather(*(client.get_history("energy") for _ in range(3)))
     assert results[0] == results[1] == results[2]
     assert len(mock_http.requests[("GET", CAL)]) == 1
+
+
+async def test_max_age(mock_http: MockTesla, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(site_module.time, "monotonic", lambda: clock[0])
+    client = connected(mock_http)
+    answer(mock_http, repeat=True)
+    mock_http.get(TEL, payload={"response": {"charge_history": []}}, repeat=True)
+    await client.get_history("energy")
+    clock[0] += 100
+    await client.get_history("energy", max_age=101)
+    await client.get_history("energy")
+    assert len(mock_http.requests[("GET", CAL)]) == 1
+    await client.get_history("energy", max_age=100)  # 100 s old is not younger than 100 s
+    assert len(mock_http.requests[("GET", CAL)]) == 2
+    await client.get_history("energy", max_age=0)
+    assert len(mock_http.requests[("GET", CAL)]) == 3
+    # a longer age than the default keeps an older answer
+    clock[0] += 400
+    await client.get_history("energy", max_age=600)
+    assert len(mock_http.requests[("GET", CAL)]) == 3
+    await client.get_history("energy")
+    assert len(mock_http.requests[("GET", CAL)]) == 4
+    await client.get_charge_sessions(START, END)
+    await client.get_charge_sessions(START, END, max_age=0)
+    assert len(mock_http.requests[("GET", TEL)]) == 2
+    for bad in (-1, math.nan, True, "5"):
+        with pytest.raises(ValueError, match="max_age"):
+            await client.get_history("energy", max_age=bad)  # type: ignore[arg-type]
+    assert len(mock_http.requests[("GET", CAL)]) == 4
 
 
 async def test_cache_is_bounded(mock_http: MockTesla, monkeypatch: pytest.MonkeyPatch) -> None:
