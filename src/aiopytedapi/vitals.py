@@ -136,6 +136,16 @@ def _alerts(data: Any) -> Any:
     return _lookup(data, "alerts", "active") or []
 
 
+def _merge_msa_alerts(bus: Any, component: Any) -> List[str]:
+    """Combine bus alerts with named MSA alerts, without reordering bus alerts."""
+    names = [name for name in _items(_alerts(bus)) if isinstance(name, str) and name]
+    for alert in _items(_lookup(component, "activeAlerts")):
+        name = _lookup(alert, "name")
+        if isinstance(name, str) and name and name not in names:
+            names.append(name)
+    return names
+
+
 def signal_value(signal: Any) -> Any:
     """The value of one gateway signal dict as delivered, or None.
 
@@ -716,10 +726,11 @@ def _powerwall2_blocks(device_controller: Any, vin: Any) -> List[Dict[str, Any]]
     # TETHC components carry the package serial and join directly; TEPINV
     # components carry the module serial and are paired by order; a TEPOD
     # component repeats its module's serial.
-    msa_thc: Dict[str, Dict[str, Any]] = {}
+    thc_components: Dict[str, Mapping[str, Any]] = {}
     for component in msa:
         if component.get("serialNumber") and _msa_family(component) == "THC":
-            msa_thc.setdefault(component["serialNumber"], _msa_signals(component, "THC_"))
+            thc_components.setdefault(component["serialNumber"], component)
+    msa_thc = {serial: _msa_signals(component, "THC_") for serial, component in thc_components.items()}
     thc_list = _items(_lookup(device_controller, "esCan", "bus", "THC"))
     package_serials = [
         t["packageSerialNumber"] for t in thc_list if isinstance(t, Mapping) and t.get("packageSerialNumber")
@@ -747,7 +758,7 @@ def _powerwall2_blocks(device_controller: Any, vin: Any) -> List[Dict[str, Any]]
         tethc[parent] = {
             "THC_AmbientTemp": temp_sensors.get(serial),
             "THC_State": msa_thc.get(serial, {}).get("THC_State"),
-            "alerts": _alerts(p),
+            "alerts": _merge_msa_alerts(p, thc_components.get(serial)),
             "componentParentDin": f"STSTSM--{vin}",
             "firmwareVersion": None,
             "lastCommunicationTime": None,
@@ -778,7 +789,7 @@ def _powerwall2_blocks(device_controller: Any, vin: Any) -> List[Dict[str, Any]]
             "POD_nom_energy_to_be_charged": to_be_charged,
             "POD_nom_full_pack_energy": full,
             "POD_state": None,
-            "alerts": _alerts(p),
+            "alerts": _merge_msa_alerts(pod, tepod_components.get(modules.get(serial, {}).get("serialNumber"))),
             "componentParentDin": parent,
             "firmwareVersion": None,
             "lastCommunicationTime": None,
@@ -810,7 +821,7 @@ def _powerwall2_blocks(device_controller: Any, vin: Any) -> List[Dict[str, Any]]
             "PINV_VSplit1": _lookup(pinv, "PINV_AcMeasurements", "PINV_VSplit1"),
             "PINV_VSplit2": _lookup(pinv, "PINV_AcMeasurements", "PINV_VSplit2"),
             "PINV_Vout": _lookup(pinv, "PINV_Status", "PINV_Vout"),
-            "alerts": _alerts(pinv),
+            "alerts": _merge_msa_alerts(pinv, modules.get(serial)),
             "componentParentDin": parent,
             "firmwareVersion": None,
             "lastCommunicationTime": None,
