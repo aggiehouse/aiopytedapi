@@ -40,7 +40,7 @@ from .meters import (
     aggregate_remote_meter_data,
     derive_meter_config,
 )
-from .queries import EXTRA_SIGNAL_NAMES, PW3_FAN_SIGNAL_NAMES, QueryRole
+from .queries import EXTRA_SIGNAL_NAMES, PW2_THC_FAN_SIGNAL_NAMES, PW3_FAN_SIGNAL_NAMES, QueryRole
 
 try:
     from ._version import __version__
@@ -744,9 +744,11 @@ def _powerwall2_blocks(device_controller: Any, vin: Any) -> List[Dict[str, Any]]
         part = p.get("packagePartNumber", str(i))
         serial = p.get("packageSerialNumber", str(i))
         parent = f"TETHC--{part}--{serial}"
+        thc_msa = msa_thc.get(serial, {})
         tethc[parent] = {
             "THC_AmbientTemp": temp_sensors.get(serial),
-            "THC_State": msa_thc.get(serial, {}).get("THC_State"),
+            "THC_State": thc_msa.get("THC_State"),
+            **{signal: thc_msa[signal] for signal in PW2_THC_FAN_SIGNAL_NAMES if signal in thc_msa},
             "alerts": _alerts(p),
             "componentParentDin": f"STSTSM--{vin}",
             "firmwareVersion": None,
