@@ -1,5 +1,9 @@
 # Changelog
 
+## Local 0.3.2 cell temperature backport
+
+- Request and expose serial-matched Powerwall 2 `POD_MinCellTemp` and `POD_MaxCellTemp` in the signed device controller read.
+
 ## 0.3.2 (2026-12-09)
 
 - **Signed connection without the customer login** on `Powerwall`: `Powerwall(session, host, key=key, din="...", customer_login=False)`. Nothing logs in, on the home network or on the Wi-Fi failover address, and the last 5 characters of `gw_pwd` are not used as the customer password: `gw_pwd` then only reads follower Powerwall 3s over the Gateway Wi-Fi. Reads, settings and commands work as with the login. Tested on a Powerwall 3 (firmware 26.34.3) on both addresses: reads and settings writes.
