@@ -49,7 +49,7 @@ Changelog = "https://github.com/cnapagoda/aiopytedapi/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
 source = "vcs"
-fallback-version = "0.4.3+aggiehouse.1"
+fallback-version = "0.4.3+aggiehouse.2"
 
 [tool.hatch.build.hooks.vcs]
 version-file = "src/aiopytedapi/_version.py"
