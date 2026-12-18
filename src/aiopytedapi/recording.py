@@ -50,7 +50,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Union
+from typing import Any, Callable, Dict, Iterable, List, Optional, Union, cast
 
 from google.protobuf import descriptor
 from google.protobuf.json_format import MessageToDict, ParseDict, ParseError
@@ -612,7 +612,7 @@ class ReplayNativeApi(NativeApi):
             raise ReplayMissError(f"no recorded answer for the classic API request {path}")
         if exchange.error is not None:
             raise replayed_error(exchange.error)
-        return copy.deepcopy(exchange.response)
+        return cast(Dict[str, Any], copy.deepcopy(exchange.response))
 
 
 __all__ = [
