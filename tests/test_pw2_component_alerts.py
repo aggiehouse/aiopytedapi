@@ -13,21 +13,29 @@ def _controller():
         for serial, signal, alert in zip(
             (package, module, module), ("THC_AmbientTemp", "PINV_HeatsinkTemp", "POD_MinCellTemp"), alerts
         ):
-            msa.append({
-                "serialNumber": serial,
-                "signals": [{"name": signal, "value": 25}],
-                "activeAlerts": [{"name": alert}, {"name": alert}, {"name": None}, {}],
-            })
+            msa.append(
+                {
+                    "serialNumber": serial,
+                    "signals": [{"name": signal, "value": 25}],
+                    "activeAlerts": [{"name": alert}, {"name": alert}, {"name": None}, {}],
+                }
+            )
     return {
         "components": {"msa": msa},
-        "esCan": {"bus": {
-            "THC": [
-                {"packageSerialNumber": "PACKAGE_A", "packagePartNumber": part, "alerts": {"active": ["THC_test_A"]}},
-                {"packageSerialNumber": "PACKAGE_B", "packagePartNumber": part},
-            ],
-            "POD": [{"alerts": {"active": ["POD_bus_A"]}}, {}],
-            "PINV": [{}, {}],
-        }},
+        "esCan": {
+            "bus": {
+                "THC": [
+                    {
+                        "packageSerialNumber": "PACKAGE_A",
+                        "packagePartNumber": part,
+                        "alerts": {"active": ["THC_test_A"]},
+                    },
+                    {"packageSerialNumber": "PACKAGE_B", "packagePartNumber": part},
+                ],
+                "POD": [{"alerts": {"active": ["POD_bus_A"]}}, {}],
+                "PINV": [{}, {}],
+            },
+        },
     }
 
 
