@@ -28,10 +28,10 @@ from .conftest import DIN, FakeTransport, error_answer
 COMMAND_PREFIX = "0802120220011a0a0a08544553545f44494e"
 
 # sha256 of the request envelope (recipient TEST_DIN, V2024_06 captures
-# plus extra signals). Full device controller includes the two cell temps.
+# plus extra signals). Full device controller includes the two cell temps and\n# the five raw PW2 fan signals.
 PYPOWERWALL_QUERY_DIGESTS = {
     QueryRole.DEVICE_CONTROLLER_BASIC: "9185bf26c387f0d1f9522fac4c217b541ed6c14850b3b87da33ba0b29c4c7062",
-    QueryRole.DEVICE_CONTROLLER_FULL: "8891cd4a67c409151ba185fb02e739e0d2a350fc36562597482a380989a2c016",
+    QueryRole.DEVICE_CONTROLLER_FULL: "f0f07cff2b879148ed6fee14b0e341ff2cbcd6babe563be5cf43f8d9ecf3e945",
     QueryRole.COMPONENTS: "9fd8e1ff98a628eb16198a5283c0b63f463c32def828d610c76f97e71d1b2aa9",
 }
 

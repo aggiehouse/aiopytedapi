@@ -11,13 +11,15 @@ def test_raw_fans():
     for name in names:
         assert name in get_query(QueryRole.DEVICE_CONTROLLER_FULL).variables
     controller = {
-        "components": {"msa": [
-            {"serialNumber": "B", "signals": [{"name": name, "value": idx + 1} for idx, name in enumerate(names)]},
-            {"serialNumber": "A", "signals": [{"name": names[0], "value": 0}, {"name": names[1]}]},
-        ]},
-        "esCan": {"bus": {"THC": [
-            {"packageSerialNumber": serial, "packagePartNumber": part} for serial in ("A", "B", "C")
-        ]}},
+        "components": {
+            "msa": [
+                {"serialNumber": "B", "signals": [{"name": name, "value": idx + 1} for idx, name in enumerate(names)]},
+                {"serialNumber": "A", "signals": [{"name": names[0], "value": 0}, {"name": names[1]}]},
+            ],
+        },
+        "esCan": {
+            "bus": {"THC": [{"packageSerialNumber": serial, "packagePartNumber": part} for serial in ("A", "B", "C")]},
+        },
     }
     vitals = build_vitals(controller, {"vin": "GATEWAY"})
     a, b, c = (vitals[f"TETHC--{part}--{serial}"] for serial in ("A", "B", "C"))
